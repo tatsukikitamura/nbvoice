@@ -1,0 +1,16 @@
+model: configs/model/base.yaml
+data: configs/data/sanity_real.yaml
+train:
+  steps: 1500
+  batch_size: 8
+  lr: 0.002
+  warmup: 100
+  weight_decay: 0.01
+  grad_clip: 1.0
+  num_workers: 2
+  threads: 2
+  val_items: 64
+  val_every: 250
+  log_every: 50
+  seed: 0
+  loss: {w_spec: 1.0, w_sisdr: 1.0, w_aux: 0.1}
