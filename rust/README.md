@@ -50,7 +50,7 @@ cd rust
 ORT_DYLIB_PATH=... cargo test --release --features tract
 ```
 
-パリティテストは、グループ GRU のまま書き出したモデル（`tiny_random.onnx`）と、まとめて書き出したモデル（`tiny_random_fused.onnx`、既定の書き出し方）の両方で行います。
+パリティテストは、学習時のまま書き出したモデル（`tiny_random.onnx`）と、推論用の変換（GRU の統合と SFE の畳み込み化）をかけて書き出したモデル（`tiny_random_fused.onnx`、既定の書き出し方）の両方で行います。
 `ORT_DYLIB_PATH` を設定しないと、ort のパリティテストは「skipped」と表示して何もせずに終わります。
 
 複数のモデル（通話ごとのセッションなど）を 1 つのプロセスで読み込めます。ONNX Runtime の Environment はプロセス全体で 1 つを共有します。

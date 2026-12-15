@@ -57,7 +57,7 @@ def make_enhancer(spec: str):
 
         model = load_model(arg)
         n_params = count_parameters(model)
-        model.fuse_grus()  # inference only: same outputs, faster (see GTCRN8k.fuse_grus)
+        model.optimize_for_inference()  # inference only: same outputs, faster (see GTCRN8k.optimize_for_inference)
         return torch_enhancer(model), {"name": f"ckpt:{arg}", "params": n_params}
     if kind == "hush":
         from .baselines.hush import HushEnhancer
