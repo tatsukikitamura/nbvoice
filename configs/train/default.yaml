@@ -15,3 +15,9 @@ train:
   log_every: 100
   seed: 0
   loss: {w_spec: 1.0, w_sisdr: 1.0, w_aux: 0.1}
+  # Checkpoint selection on a fixed dev set (val split; written by scripts/prepare_production.sh).
+  # val_loss is not comparable across runs that change loss weights or the data mix.
+  dev:
+    testset: data/devset
+    limit: null
+  select_metric: dev_pesq_nb
