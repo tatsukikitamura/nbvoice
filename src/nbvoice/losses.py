@@ -26,8 +26,14 @@ def si_sdr(est: torch.Tensor, ref: torch.Tensor, eps: float = 1e-8) -> torch.Ten
     return 10 * torch.log10(target.pow(2).sum(-1) / (noise.pow(2).sum(-1) + eps) + eps)
 
 
+def _abs2(z: torch.Tensor) -> torch.Tensor:
+    """|z|^2 of a complex tensor. Unlike z.abs(), its gradient is finite at z = 0
+    (complex abs backward is z/|z| = 0/0 there, which turned training into NaN)."""
+    return torch.view_as_real(z).pow(2).sum(-1)
+
+
 def _compressed(spec: torch.Tensor, p: float):
-    mag = spec.abs().clamp_min(1e-8)
+    mag = _abs2(spec).clamp_min(1e-16).sqrt()  # == spec.abs().clamp_min(1e-8), NaN-free gradient
     return spec * mag.pow(p - 1), mag.pow(p)
 
 
@@ -39,7 +45,7 @@ def spectral_loss(est, ref, resolutions=((64, 16), (160, 40), (256, 64)), p: flo
         r = torch.stft(ref, n_fft, hop, window=win, return_complex=True)
         ec, em = _compressed(e, p)
         rc, rm = _compressed(r, p)
-        total = total + 30 * (ec - rc).abs().pow(2).mean() + 70 * (em - rm).pow(2).mean()
+        total = total + 30 * _abs2(ec - rc).mean() + 70 * (em - rm).pow(2).mean()
     return total / len(resolutions)
 
 
