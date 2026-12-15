@@ -10,6 +10,7 @@
 | UL-UNAS | MIT, (c) 2026 Xiaobin Rong | GitHub の LICENSE を取得 | 未使用（将来の部品候補） |
 | Hush（コード） | Apache-2.0 | GitHub pulp-vision/Hush の LICENSE を取得 | 比較のため実行時に import するだけ。同梱しない |
 | Hush（重み） | Apache-2.0 | HF weya-ai/hush の LICENSE とモデルカードのメタデータ | 比較用にダウンロードするだけ。同梱しない |
+| Hush のストリーミング用ライブラリ（native/weya_nc_build） | weya_nc クレートは Cargo.toml で MIT、同梱の deep_filter v0.5.3 は MIT / Apache-2.0（リポジトリ全体は Apache-2.0） | Cargo.toml と vendor/deep_filter の LICENSE-MIT・LICENSE-APACHE | 速度比較のため手元でビルドして実行するだけ。同梱しない（scripts/bench_hush_stream.sh） |
 | DeepFilterLib (libdf) | MIT / Apache-2.0 | DeepFilterNet リポジトリの LICENSE-MIT と LICENSE-APACHE | Hush の実行に使う（任意の依存） |
 | pesq (python-pesq) | ラッパーは MIT。中身は ITU-T P.862 リファレンスコード | GitHub の LICENSE と、パッケージ内 C ソースの IPR 通知 | **評価専用の任意依存**。P.862 のコードには商用利用の制限がある（結果の外部商用利用には Psytechnics と OPTICOM の許可が必要）。同梱しない |
 | pystoi | MIT | pip のメタデータ | 評価専用の任意依存 |
