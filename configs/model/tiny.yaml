@@ -1,0 +1,8 @@
+# ~21K parameters at inference (measured), close to the original GTCRN size
+channels: 16
+gt_hidden: 16
+dp_hidden: 16
+n_dprnn: 2
+n_linear: 32
+n_erb: 16
+aux_head: true

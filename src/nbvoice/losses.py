@@ -1,0 +1,70 @@
+"""Training losses.
+
+total = w_spec * multi-resolution power-compressed spectral loss
+      + w_sisdr * (-SI-SDR / 10)
+      + w_aux * L1(background-speaker band mask)        (training-only head)
+
+The spectral term follows the hybrid loss used by GTCRN (compressed complex
++ compressed magnitude MSE). It is level-sensitive, which matters here because
+"louder talker = main talker"; SI-SDR alone is scale-invariant.
+"""
+
+from __future__ import annotations
+
+import torch
+
+from .dsp.stft import stft
+
+
+def si_sdr(est: torch.Tensor, ref: torch.Tensor, eps: float = 1e-8) -> torch.Tensor:
+    """(B, N) -> (B,) in dB."""
+    est = est - est.mean(-1, keepdim=True)
+    ref = ref - ref.mean(-1, keepdim=True)
+    alpha = (est * ref).sum(-1, keepdim=True) / (ref.pow(2).sum(-1, keepdim=True) + eps)
+    target = alpha * ref
+    noise = est - target
+    return 10 * torch.log10(target.pow(2).sum(-1) / (noise.pow(2).sum(-1) + eps) + eps)
+
+
+def _compressed(spec: torch.Tensor, p: float):
+    mag = spec.abs().clamp_min(1e-8)
+    return spec * mag.pow(p - 1), mag.pow(p)
+
+
+def spectral_loss(est, ref, resolutions=((64, 16), (160, 40), (256, 64)), p: float = 0.3):
+    total = 0.0
+    for n_fft, hop in resolutions:
+        win = torch.hann_window(n_fft, device=est.device)
+        e = torch.stft(est, n_fft, hop, window=win, return_complex=True)
+        r = torch.stft(ref, n_fft, hop, window=win, return_complex=True)
+        ec, em = _compressed(e, p)
+        rc, rm = _compressed(r, p)
+        total = total + 30 * (ec - rc).abs().pow(2).mean() + 70 * (em - rm).pow(2).mean()
+    return total / len(resolutions)
+
+
+def aux_target(batch: dict, bands, n_fft=160, hop=80) -> torch.Tensor:
+    """Ratio of competing-talker magnitude to total, in the band domain. (B, T, F0)"""
+    def bm(x):
+        return bands.analysis(stft(x, n_fft, hop).abs().transpose(1, 2))
+
+    s, b, n = bm(batch["clean"]), bm(batch["interferer"]), bm(batch["noise"])
+    return b / (s + b + n + 1e-8)
+
+
+class Loss(torch.nn.Module):
+    def __init__(self, w_spec=1.0, w_sisdr=1.0, w_aux=0.1):
+        super().__init__()
+        self.w_spec, self.w_sisdr, self.w_aux = w_spec, w_sisdr, w_aux
+
+    def forward(self, est, batch, aux=None, bands=None):
+        ref = batch["clean"]
+        parts = {"spec": spectral_loss(est, ref), "sisdr": -si_sdr(est, ref).mean() / 10}
+        total = self.w_spec * parts["spec"] + self.w_sisdr * parts["sisdr"]
+        if aux is not None and self.w_aux > 0:
+            tgt = aux_target(batch, bands)
+            t = min(tgt.shape[1], aux.shape[1])
+            parts["aux"] = (aux[:, :t] - tgt[:, :t]).abs().mean()
+            total = total + self.w_aux * parts["aux"]
+        parts["total"] = total
+        return total, {k: float(v.detach()) if torch.is_tensor(v) else float(v) for k, v in parts.items()}

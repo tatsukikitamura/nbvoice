@@ -1,0 +1,8 @@
+# ~213K parameters at inference (measured)
+channels: 48
+gt_hidden: 48
+dp_hidden: 96
+n_dprnn: 2
+n_linear: 32
+n_erb: 16
+aux_head: true

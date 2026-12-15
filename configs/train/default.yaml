@@ -1,0 +1,17 @@
+# Production training (GPU recommended; the training loop also runs on CPU).
+model: configs/model/base.yaml
+data: configs/data/production.yaml
+train:
+  steps: 300000
+  batch_size: 32
+  lr: 0.001
+  warmup: 2000
+  weight_decay: 0.01
+  grad_clip: 1.0
+  num_workers: 8
+  threads: 8
+  val_items: 512
+  val_every: 5000
+  log_every: 100
+  seed: 0
+  loss: {w_spec: 1.0, w_sisdr: 1.0, w_aux: 0.1}

@@ -1,0 +1,25 @@
+nbvoice
+Copyright 2026 The nbvoice authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The network architecture in src/nbvoice/models/ is a re-implementation, written
+from scratch, of ideas from:
+
+  GTCRN (Rong, Sun, Zhang, Hu, Lu; ICASSP 2024)
+  https://github.com/Xiaobin-Rong/gtcrn
+  Copyright (c) 2024 Rong Xiaobin, MIT License
+
+No source file from that repository is included. If code is ported from it, or
+from UL-UNAS (https://github.com/Xiaobin-Rong/ul-unas, Copyright (c) 2026
+Xiaobin Rong, MIT License), the MIT copyright and permission notice must be
+kept with the ported code.
+
+Third-party software used at run time but not distributed with this project:
+  - Hush (https://github.com/pulp-vision/Hush, https://huggingface.co/weya-ai/hush), Apache-2.0,
+    used only by scripts/compare_hush.py
+  - DeepFilterLib / libdf (https://github.com/Rikorose/DeepFilterNet), MIT or Apache-2.0
+  - pesq (https://github.com/ludlows/python-pesq), MIT wrapper around the ITU-T P.862
+    reference code, which is under the PESQ Intellectual Property Rights Notice
+    (no commercial use of results without permission from Psytechnics and OPTICOM)
+  - pystoi (https://github.com/mpariente/pystoi), MIT
