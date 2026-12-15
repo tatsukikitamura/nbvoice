@@ -45,6 +45,17 @@ python scripts/compare_hush.py --testset data/testset_synth --onnx runs/smoke_ba
 python -m pytest -q
 ```
 
+### Rust 推論部
+
+`rust/` に 10 ms ストリーミングの推論ランタイム（STFT・G.711 込み）があります。既定のバックエンドは ONNX Runtime（`ort`）で、Rust だけで動く `tract` も選べます。
+ビルド方法と使い方は [rust/README.md](rust/README.md) を見てください。
+
+```bash
+bash scripts/fetch_onnxruntime.sh && export ORT_DYLIB_PATH=$PWD/external/onnxruntime/lib/libonnxruntime.so
+cd rust && cargo build --release
+target/release/nbvoice-enhance --model ../runs/smoke_base/model.onnx --input call.wav --output clean.wav
+```
+
 ## 構成
 
 ```
@@ -55,6 +66,7 @@ src/nbvoice/          train / evaluate / export_onnx / infer_stream / metrics / 
 scripts/              テストセット作成, Hush 比較, データ取得
 configs/              model / data / train の YAML
 docs/                 設計, 土台モデルの選定, ライセンス, 結果
+rust/                 Rust の推論ランタイム（ONNX Runtime / tract）
 ```
 
 ## 学習データの作り方

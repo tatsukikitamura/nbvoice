@@ -15,6 +15,10 @@
 | pystoi | MIT | pip のメタデータ | 評価専用の任意依存 |
 | audioop-lts | PSF（CPython の audioop を移植したもの） | — | テストで G.711 の照合に使うだけ |
 | DNS Challenge（コード） | MIT（ドキュメントは CC BY 4.0） | GitHub の README と LICENSE | ダウンロード手順の参考 |
+| ONNX Runtime 1.31.1 | MIT, (c) Microsoft | 公式リリースの tgz に入っている LICENSE | Rust ランタイムの既定バックエンドが実行時に読み込む。同梱しない（scripts/fetch_onnxruntime.sh で取得） |
+| ort / ort-sys 2.0.0-rc.15 | MIT OR Apache-2.0 | crates.io のメタデータ（cargo metadata） | Rust ランタイムの依存 |
+| tract-onnx 0.23 | MIT OR Apache-2.0 | crates.io のメタデータ | Rust ランタイムの任意のバックエンド |
+| realfft 3.5 / rustfft 6.4 / hound 3.5 / anyhow 1 | MIT / MIT OR Apache-2.0 / Apache-2.0 / MIT OR Apache-2.0 | crates.io のメタデータ | Rust ランタイムの依存。推移的な依存を含む 129 クレートはすべて寛容なライセンス（詳細は rust/README.md） |
 
 ## データ
 

@@ -23,3 +23,10 @@ Third-party software used at run time but not distributed with this project:
     reference code, which is under the PESQ Intellectual Property Rights Notice
     (no commercial use of results without permission from Psytechnics and OPTICOM)
   - pystoi (https://github.com/mpariente/pystoi), MIT
+
+Rust runtime (rust/), dependencies fetched by Cargo, not distributed with this project:
+  - ort / ort-sys (https://github.com/pykeio/ort), MIT OR Apache-2.0
+  - ONNX Runtime (https://github.com/microsoft/onnxruntime), MIT, loaded at run time
+    from ORT_DYLIB_PATH (scripts/fetch_onnxruntime.sh downloads the official release)
+  - tract-onnx (https://github.com/sonos/tract), MIT OR Apache-2.0 (optional feature)
+  - realfft (MIT), rustfft (MIT OR Apache-2.0), hound (Apache-2.0), anyhow (MIT OR Apache-2.0)

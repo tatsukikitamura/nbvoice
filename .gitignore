@@ -7,3 +7,5 @@ results/*.json
 *.onnx
 *.ckpt
 .pytest_cache/
+!/rust/tests/data/*.onnx
+/rust/target/
