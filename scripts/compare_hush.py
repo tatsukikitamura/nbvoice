@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import torch  # noqa: E402
 
-from nbvoice.evaluate import evaluate, make_enhancer, to_markdown  # noqa: E402
+from nbvoice.evaluate import ci_markdown, diff_markdown, evaluate, make_enhancer, to_markdown  # noqa: E402
 
 
 class Timed:
@@ -74,7 +74,7 @@ def main():
     if a.ckpt:
         enh, info = make_enhancer(f"ckpt:{a.ckpt}")
         timed = Timed(enh)
-        evaluate(a.testset, timed, a.limit)
+        evaluate(a.testset, timed, a.limit, n_boot=0)
         for row in table:
             if row["system"].startswith("nbvoice"):
                 row["rtf_file_pytorch_1thr"] = timed.rtf
@@ -92,7 +92,17 @@ def main():
             f"{fmt(row.get('rtf_file_pytorch_1thr') if row['system'].startswith('nbvoice') else row.get('rtf_model_only'))} | "
             f"{fmt(row.get('rtf_with_resampling')) if row['system'] == 'Hush' else 'n/a (no resampling)'} |"
         )
-    md = "\n".join(lines) + "\n\n" + to_markdown(results) + f"\n\nenv: {json.dumps(env)}\n"
+    nb = "nbvoice (ONNX streaming)"
+    md = "\n\n".join(
+        [
+            "\n".join(lines),
+            to_markdown(results),
+            ci_markdown(results),
+            diff_markdown(results[nb], results["Hush"], nb, "Hush"),
+            diff_markdown(results[nb], results["noisy"], nb, "noisy"),
+            f"env: {json.dumps(env)}",
+        ]
+    ) + "\n"
     Path(a.out).with_suffix(".md").write_text(md)
     print(md)
 

@@ -29,3 +29,5 @@ python scripts/prepare_manifests.py files --name rir --root "$RAW/slr28/RIRS_NOI
     --exclude noise --splits train:0.9,val:0.05,test:0.05 --out "$MAN" --append
 
 python scripts/make_testset.py --data configs/data/production.yaml --out data/testset --n 200
+# dev set for checkpoint selection: same conditions, val split (dev-clean speakers, DNS5 val noise)
+python scripts/make_testset.py --data configs/data/production.yaml --out data/devset --n 40 --split val --seed 7

@@ -34,7 +34,12 @@ python -m nbvoice.infer_stream --model runs/smoke_base/model.onnx --input call.w
 
 # テストセット作成と評価
 python scripts/make_testset.py --data configs/data/synthetic.yaml --out data/testset_synth --n 10
-python -m nbvoice.evaluate --testset data/testset_synth --enhancer noisy --enhancer onnx:runs/smoke_base/model.onnx --out results/synth.json
+python -m nbvoice.evaluate --testset data/testset_synth --enhancer noisy --enhancer onnx:runs/smoke_base/model.onnx \
+    --diff 1,0 --out results/synth.json        # 95 % 信頼区間と、対応ありの差（2 番目 − 1 番目）も出す
+
+# dev セット（val 分割）でチェックポイントを選ぶ学習
+python scripts/make_testset.py --data configs/data/synthetic.yaml --out data/devset_synth --n 4 --split val --seed 7
+python -m nbvoice.train --config configs/train/smoke.yaml --out runs/smoke_dev --dev data/devset_synth
 
 # Hush との比較（8k -> 16k -> Hush -> 8k）
 bash scripts/setup_hush.sh external/hush

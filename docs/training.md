@@ -25,6 +25,7 @@ bash scripts/prepare_production.sh
 | 残響 | SLR28 のシミュレーション RIR（SLR26 と同一）と実測 RIR | Apache-2.0 | シミュレーションは部屋単位、実測はファイル単位で 90:5:5。等方性雑音の録音は除く |
 
 最後に、固定のテストセット（13 条件 × 200 件 × 4 秒）を `data/testset` に書き出します。
+あわせて、チェックポイント選択用の dev セット（同じ 13 条件 × 40 件、**val 分割**から作るので話者も雑音もテストと重なりません）を `data/devset` に書き出します。
 
 > **未検証の点:** DNS5 雑音の配布元（`dnschallengepublic.blob.core.windows.net`）には、このリポジトリを作った環境から接続できませんでした。
 > URL は Microsoft の公式スクリプトから写したもので、ここでは試していません。
@@ -37,7 +38,14 @@ python -m nbvoice.train --config configs/train/default.yaml --out runs/base_v1
 
 - `configs/train/default.yaml`: `base`（213K パラメータ）、30 万ステップ、バッチ 32、lr 1e-3、cosine。
 - 競合話者を入れる割合は `configs/data/production.yaml` の `p_interferer` で変えられます（初期値 0.6）。
-- 検証は 5,000 ステップごとです。検証損失が最良のときに `best.ckpt` を保存します。ログは `log.jsonl` に出ます。
+- 検証は 5,000 ステップごとです。ログは `log.jsonl`、最良のステップと値は `summary.json` に出ます。
+- `best.ckpt` は `select_metric` が最良のときに保存します。`default.yaml` では **dev セットの PESQ-NB**（`dev_pesq_nb`、A/B/C グループの平均）です。
+  - 検証損失（`val_loss`）は損失の重みや学習データの混ぜ方で尺度が変わるので、設定を変えた学習どうしを比べられません。そのため dev セットの指標で選びます。
+  - dev セットの指標は `dev_pesq_nb` / `dev_stoi` / `dev_si_sdr`（全体）と `dev_A_pesq_nb` など（グループ別）としてログに出ます。
+  - 複数の指標を重みつきで足したいときは `train.dev.score`（例 `{pesq_nb: 1.0, stoi: 5.0}`）を書き、`select_metric: dev_score` にします。
+  - テスト分割から作ったセットを dev に指定するとエラーで止まります（テストセットへの漏れを防ぐため）。
+  - コマンドラインでは `--dev <dir>` と `--select-metric <name>` で上書きできます。
+- Python から呼ぶときは `nbvoice.train.train(cfg, out, on_eval=...)` を使います。`on_eval(step, record)` は検証のたびに呼ばれ、ここで例外を投げると学習が止まります（Optuna の枝刈りなど）。
 
 > 30 万ステップは出発点として置いた値で、実測に基づくものではありません。収束の様子を見て調整してください。
 
@@ -52,6 +60,13 @@ python scripts/compare_hush.py --testset data/testset --onnx runs/base_v1/model.
 
 `results/compare_base_v1.md` に、パラメータ数・ファイルサイズ・RTF と、条件ごとの PESQ-NB / STOI / SI-SDR が出ます。
 RTF は CPU を占有した状態で測らないと正しい値になりません。学習と同時に走らせないでください。
+
+### 誤差の扱い
+- 表には、グループ別と全体の平均に **95 % ブートストラップ信頼区間**（条件ごとに件数を復元抽出、2,000 回）をつけています。
+- グループの値は条件の平均、全体の値はグループの平均です（グループごとの条件数の違いで重みが偏らないようにするため）。
+- 2 つのシステムの比較は、同じ件で差を取る**対応ありの差**（`paired difference`）を見てください。区間が重なっていても、対応ありの差では有意に分かれることがあります。
+  `*` は区間が 0 を含まないことを示します。`compare_hush.py` は nbvoice − Hush と nbvoice − 未処理 を自動で出します。
+  `nbvoice.evaluate` では `--diff 1,0`（`--enhancer` の 2 番目 − 1 番目）のように指定します。
 
 ## 4. 日本語データ
 

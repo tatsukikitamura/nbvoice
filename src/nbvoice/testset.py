@@ -56,5 +56,8 @@ def write_testset(data_cfg: dict, out_dir, n_per_condition: int, seconds: float 
                 sf.write(out / name / "clean" / fn, d["clean"], mixer.cfg.fs, subtype="FLOAT")
                 f.write(json.dumps({"file": fn, **{k: v for k, v in d["meta"].items()}}, default=str) + "\n")
     with open(out / "conditions.json", "w") as f:
-        json.dump({"n_per_condition": n_per_condition, "seconds": seconds, "conditions": conds}, f, indent=1, default=str)
+        json.dump(
+            {"split": split, "seed": seed, "n_per_condition": n_per_condition, "seconds": seconds, "conditions": conds},
+            f, indent=1, default=str,
+        )
     return list(conds)
