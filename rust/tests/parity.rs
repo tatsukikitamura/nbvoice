@@ -54,12 +54,19 @@ fn stft_identity_is_delayed_by_80() {
 }
 
 fn check_backend(backend: Backend) {
+    // grouped-GRU export and the fused (default) export of the same model
+    for model in ["tiny_random.onnx", "tiny_random_fused.onnx"] {
+        check_model(backend, model);
+    }
+}
+
+fn check_model(backend: Backend, model: &str) {
     let x = read_f32("input.f32");
     let expected = read_f32("expected.f32");
-    let mut enh = Enhancer::from_onnx(data("tiny_random.onnx"), backend).unwrap();
+    let mut enh = Enhancer::from_onnx(data(model), backend).unwrap();
     let y = enh.process(&x, false).unwrap();
     let d = max_abs_diff(&y, &expected);
-    assert!(d < 1e-4, "{backend:?}: max abs diff {d}");
+    assert!(d < 1e-4, "{backend:?} {model}: max abs diff {d}");
     // aligned output is the raw output shifted by the delay
     let ya = enh.process(&x, true).unwrap();
     assert!(max_abs_diff(&ya[..x.len() - 80], &y[80..]) < 1e-6);

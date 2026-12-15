@@ -1,3 +1,5 @@
+import copy
+
 import numpy as np
 import pytest
 import torch
@@ -52,3 +54,17 @@ def test_realtime_on_cpu(exported):
     _, path = exported
     r = measure_rtf(OnnxStreamer(path, threads=1), seconds=3.0)
     assert r["rtf"] < 1.0
+
+
+def test_fused_export_matches_grouped_pytorch(exported, tmp_path):
+    m, _ = exported
+    f = copy.deepcopy(m).fuse_grus()
+    path = str(tmp_path / "fused.onnx")
+    export(f, path)
+    assert check_parity(f, path, n_frames=100) < 1e-4
+    # and against the original (unfused) model, through the streaming waveform path
+    x = np.random.default_rng(1).standard_normal(8000).astype(np.float32) * 0.1
+    a = OnnxStreamer(path).process(x, align=True)
+    with torch.no_grad():
+        b = m.enhance(torch.from_numpy(x)[None])[0][0].numpy()
+    assert np.abs(a - b).max() < 1e-4

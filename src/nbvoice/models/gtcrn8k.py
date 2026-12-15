@@ -131,6 +131,13 @@ class GTCRN8k(nn.Module):
         enh = torch.stack([mr * sr - mi * si, mr * si + mi * sr], dim=-1)
         return enh, new_states, aux
 
+    def fuse_grus(self):
+        """Inference only: merge grouped GRUs into block-diagonal GRUs (same outputs,
+        fewer GRU calls; changes the DPGRNN state shapes). See DPGRNN.fuse."""
+        for m in self.dprnn:
+            m.fuse()
+        return self
+
     # ---- convenience ------------------------------------------------------
     def enhance(self, wav: torch.Tensor):
         """Offline enhancement aligned with the input. wav (B, N) -> (B, N), aux."""

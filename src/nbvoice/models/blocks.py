@@ -135,6 +135,40 @@ class GroupedGRU(nn.Module):
         return torch.cat(outs, dim=-1), torch.cat(hs, dim=0)
 
 
+def _block_diag_gru(rnns: list, bidirectional: bool) -> nn.GRU:
+    """One GRU equivalent to running `rnns` (same shapes) side by side on split inputs.
+
+    GRU gates act element-wise on hidden units, so with block-diagonal input and
+    recurrent weights each group's hidden units only see that group's input and
+    hidden state: the result equals the separate GRUs exactly (up to float rounding).
+    Output columns: [group0 .. groupG-1] per direction, directions concatenated.
+    """
+    g = len(rnns)
+    r0 = rnns[0]
+    ig, hg = r0.input_size, r0.hidden_size
+    fused = nn.GRU(g * ig, g * hg, batch_first=True, bidirectional=bidirectional)
+    suffixes = ["_l0", "_l0_reverse"] if bidirectional else ["_l0"]
+    with torch.no_grad():
+        for suf in suffixes:
+            w_ih = torch.zeros(3 * g * hg, g * ig)
+            w_hh = torch.zeros(3 * g * hg, g * hg)
+            b_ih = torch.zeros(3 * g * hg)
+            b_hh = torch.zeros(3 * g * hg)
+            for i, r in enumerate(rnns):
+                for k in range(3):  # gates r, z, n
+                    rows = slice(k * g * hg + i * hg, k * g * hg + (i + 1) * hg)
+                    src = slice(k * hg, (k + 1) * hg)
+                    w_ih[rows, i * ig : (i + 1) * ig] = getattr(r, "weight_ih" + suf)[src]
+                    w_hh[rows, i * hg : (i + 1) * hg] = getattr(r, "weight_hh" + suf)[src]
+                    b_ih[rows] = getattr(r, "bias_ih" + suf)[src]
+                    b_hh[rows] = getattr(r, "bias_hh" + suf)[src]
+            getattr(fused, "weight_ih" + suf).copy_(w_ih)
+            getattr(fused, "weight_hh" + suf).copy_(w_hh)
+            getattr(fused, "bias_ih" + suf).copy_(b_ih)
+            getattr(fused, "bias_hh" + suf).copy_(b_hh)
+    return fused
+
+
 class DPGRNN(nn.Module):
     """Dual-path grouped RNN: bidirectional GRU across frequency within a frame
     (no time context, so still causal), then causal GRU across time per band."""
@@ -150,7 +184,33 @@ class DPGRNN(nn.Module):
         self.inter_fc = nn.Linear(hidden, channels)
         self.inter_ln = nn.LayerNorm((n_freq, channels), eps=1e-8)
 
+        self.fused = False
+
+    def fuse(self):
+        """Inference only: replace each grouped GRU by one block-diagonal GRU.
+
+        Same outputs, half the GRU calls. The state becomes (1, B*F, H) instead of
+        (groups, B*F, H/groups); the intra output column order changes from
+        [g0 fwd, g0 bwd, g1 fwd, ...] to [all fwd, all bwd], which is absorbed into
+        the input columns of intra_fc. Training should use the unfused model
+        (gradients would leak into the zero blocks)."""
+        if self.fused:
+            return self
+        g, hg = self.groups, self.intra.hg
+        perm = []  # fused column j holds original column perm[j]
+        for d in range(2):
+            for i in range(g):
+                perm += [i * 2 * hg + d * hg + k for k in range(hg)]
+        with torch.no_grad():
+            self.intra_fc.weight.copy_(self.intra_fc.weight[:, perm])
+        self.intra = _block_diag_gru(list(self.intra.rnns), bidirectional=True)
+        self.inter = _block_diag_gru(list(self.inter.rnns), bidirectional=False)
+        self.fused = True
+        return self
+
     def state_shapes(self, b, f):
+        if self.fused:
+            return [(1, b * self.f, self.h)]
         return [(self.groups, b * self.f, self.h // self.groups)]
 
     def forward(self, x, states):

@@ -74,13 +74,17 @@ def main(argv=None):
     ap.add_argument("--ckpt", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--opset", type=int, default=17)
+    ap.add_argument("--no-fuse", action="store_true", help="keep grouped GRUs separate (default: merge them, same outputs)")
     args = ap.parse_args(argv)
     model = load_model(args.ckpt)
+    n_params = count_parameters(model)  # before fusing: the zero blocks are not parameters
+    if not args.no_fuse:
+        model.fuse_grus()
     info = export(model, args.out, args.opset)
     diff = check_parity(model, args.out)
     import os
 
-    info.update(params=count_parameters(model), onnx_bytes=os.path.getsize(args.out), parity_max_abs_diff=diff)
+    info.update(params=n_params, fused_grus=not args.no_fuse, onnx_bytes=os.path.getsize(args.out), parity_max_abs_diff=diff)
     print(json.dumps(info, indent=1))
 
 

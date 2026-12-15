@@ -151,25 +151,40 @@ mod ort_backend {
     use super::{check_names, StepModel};
     use anyhow::{anyhow, Context, Result};
     use ort::session::{builder::GraphOptimizationLevel, Session};
+    use ort::environment::Environment;
     use ort::value::{Tensor, ValueType};
     use std::path::Path;
+    use std::sync::Mutex;
 
     pub struct OrtModel {
         session: Session,
-        _env: ort::environment::Environment,
+        _env: Environment,
         n_bins: usize,
         state_shapes: Vec<Vec<usize>>,
         states: Vec<Vec<f32>>,
         input_names: Vec<String>,
     }
 
+    /// ONNX Runtime allows one environment per process: create it once and share it
+    /// between all models (sessions) loaded in this process.
+    fn shared_env() -> Result<Environment> {
+        static ENV: Mutex<Option<Environment>> = Mutex::new(None);
+        let mut guard = ENV.lock().map_err(|_| anyhow!("ort environment lock poisoned"))?;
+        if let Some(env) = guard.as_ref() {
+            return Ok(env.clone());
+        }
+        // With the `load-dynamic` feature, ort locates libonnxruntime via ORT_DYLIB_PATH.
+        let env = ort::init()
+            .with_name("nbvoice")
+            .build()
+            .map_err(|e| anyhow!("{e} (is ORT_DYLIB_PATH set to libonnxruntime?)"))?;
+        *guard = Some(env.clone());
+        Ok(env)
+    }
+
     impl OrtModel {
         pub fn load(path: &Path) -> Result<Self> {
-            // With the `load-dynamic` feature, ort locates libonnxruntime via ORT_DYLIB_PATH.
-            let env = ort::init()
-                .with_name("nbvoice")
-                .build()
-                .map_err(|e| anyhow!("{e} (is ORT_DYLIB_PATH set to libonnxruntime?)"))?;
+            let env = shared_env()?;
             let session = Session::builder(&env)
                 .map_err(|e| anyhow!("{e}"))?
                 .with_optimization_level(GraphOptimizationLevel::Level3)

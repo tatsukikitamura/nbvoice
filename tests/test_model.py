@@ -1,3 +1,5 @@
+import copy
+
 import pytest
 import torch
 
@@ -59,3 +61,24 @@ def test_waveform_causality_beyond_window():
         b, _ = m.enhance(x2)
     # aligned output at sample k uses frames up to the one ending at k+80 -> unchanged for k < n - 80
     assert torch.allclose(a[:, : n - 80], b[:, : n - 80], atol=1e-6)
+
+
+@pytest.mark.parametrize("name", ["tiny", "base"])
+def test_fused_grus_match_grouped(name):
+    """Block-diagonal GRU fusion is exact: same output offline and in streaming."""
+    m = _model(name)
+    f = copy.deepcopy(m).fuse_grus()
+    assert f.fuse_grus() is f  # idempotent
+    n_gru = lambda mod: sum(isinstance(x, torch.nn.GRU) for x in mod.modules())  # noqa: E731
+    assert n_gru(f) == n_gru(m) - 2 * len(m.dprnn)
+    x = torch.randn(1, 81, 30, 2)
+    with torch.no_grad():
+        ref, _, _ = m(x)
+        out, _, _ = f(x)
+        st = f.init_states(1)
+        outs = []
+        for t in range(30):
+            y, st, _ = f(x[:, :, t : t + 1], st)
+            outs.append(y)
+    assert torch.allclose(ref, out, atol=1e-5)
+    assert torch.allclose(ref, torch.cat(outs, 2), atol=1e-4)
