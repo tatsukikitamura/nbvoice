@@ -1,0 +1,15 @@
+# Small real-data check that fits in this repository's dev environment (~4.3 GB):
+# LibriSpeech dev-clean (train/val, speaker-split) and test-clean (test),
+# SLR28 point-source noises, SLR28 RIRs. Not a production configuration.
+sources:
+  type: files
+  speech: data/manifests_sanity/speech_primary_{split}.jsonl
+  interferer: data/manifests_sanity/speech_interferer_{split}.jsonl
+  noise: data/manifests_sanity/noise_{split}.jsonl
+  rir: data/manifests_sanity/rir_{split}.jsonl
+mix:
+  fs_src: 16000
+  seg_seconds: 2.0
+  p_interferer: 0.6
+  sir_db: [5, 20]
+  snr_db: [-5, 25]

@@ -1,8 +1,8 @@
 __pycache__/
 *.pyc
-runs/
-data/
-external/
+/runs/
+/data/
+/external/
 results/*.json
 *.onnx
 *.ckpt

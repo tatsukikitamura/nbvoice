@@ -1,0 +1,28 @@
+# Real data. Manifests are produced by scripts/prepare_manifests.py.
+# `{split}` is replaced by train / val / test.
+sources:
+  type: files
+  speech: data/manifests/speech_primary_{split}.jsonl
+  interferer: data/manifests/speech_interferer_{split}.jsonl
+  noise: data/manifests/noise_{split}.jsonl
+  rir: data/manifests/rir_{split}.jsonl   # or "synthetic"
+mix:
+  fs_src: 16000
+  seg_seconds: 4.0
+  p_interferer: 0.6          # share of samples that contain a competing talker
+  sir_db: [5, 20]
+  p_interferer_partial: 0.3
+  p_noise: 0.9
+  snr_db: [-5, 25]
+  p_rir_primary: 0.3
+  p_rir_interferer: 0.8
+  early_ms: 50
+  level_dbfs: [-35, -15]
+  p_bandpass: 0.8
+  low_hz: [200, 350]
+  high_hz: [3200, 3600]
+  p_codec: 0.8
+  p_packet_loss: 0.3
+  loss_rate: [0.01, 0.15]
+  packet_ms: [10, 20]
+  mean_burst: [1, 3]

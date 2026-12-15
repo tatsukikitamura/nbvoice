@@ -1,0 +1,10 @@
+# Synthetic pseudo-speech / noise / RIRs. Only for checking that the pipeline runs.
+sources:
+  type: synthetic
+  n_speakers: 40
+  seed: 1
+mix:
+  seg_seconds: 2.0
+  p_interferer: 0.6
+  sir_db: [5, 20]
+  snr_db: [-5, 25]
