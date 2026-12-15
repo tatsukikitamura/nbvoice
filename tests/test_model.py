@@ -82,3 +82,28 @@ def test_fused_grus_match_grouped(name):
             outs.append(y)
     assert torch.allclose(ref, out, atol=1e-5)
     assert torch.allclose(ref, torch.cat(outs, 2), atol=1e-4)
+
+
+@pytest.mark.parametrize("name", ["tiny", "base"])
+def test_fold_sfe_matches(name):
+    """Folding SFE into a (1, 3) conv is exact: same output offline and in streaming,
+    alone and together with GRU fusion."""
+    m = _model(name)
+    f = copy.deepcopy(m).fold_sfe()
+    assert f.fold_sfe() is f  # idempotent
+    assert all(b.pw1.kernel_size == (1, 3) for b in (*f.enc_gt, *f.dec_gt))
+    assert count_parameters(f) == count_parameters(m)
+    both = copy.deepcopy(m).optimize_for_inference()
+    x = torch.randn(1, 81, 30, 2)
+    with torch.no_grad():
+        ref, _, _ = m(x)
+        out, _, _ = f(x)
+        out_both, _, _ = both(x)
+        st = both.init_states(1)
+        outs = []
+        for t in range(30):
+            y, st, _ = both(x[:, :, t : t + 1], st)
+            outs.append(y)
+    assert torch.allclose(ref, out, atol=1e-5)
+    assert torch.allclose(ref, out_both, atol=1e-5)
+    assert torch.allclose(ref, torch.cat(outs, 2), atol=1e-4)

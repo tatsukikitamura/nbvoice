@@ -138,6 +138,18 @@ class GTCRN8k(nn.Module):
             m.fuse()
         return self
 
+    def fold_sfe(self):
+        """Inference only: fold each GT block's SFE into its first 1x1 conv (same
+        outputs, fewer graph nodes). See GTConvBlock.fold_sfe."""
+        for m in (*self.enc_gt, *self.dec_gt):
+            m.fold_sfe()
+        return self
+
+    def optimize_for_inference(self):
+        """Apply every exact inference-only rewrite (fuse_grus, fold_sfe). The result
+        gives the same outputs but must not be trained or saved as a training checkpoint."""
+        return self.fuse_grus().fold_sfe()
+
     # ---- convenience ------------------------------------------------------
     def enhance(self, wav: torch.Tensor):
         """Offline enhancement aligned with the input. wav (B, N) -> (B, N), aux."""

@@ -5,7 +5,7 @@ import pytest
 import torch
 
 pytest.importorskip("onnxruntime")
-pytest.importorskip("onnx")
+onnx = pytest.importorskip("onnx")
 
 from nbvoice.config import load_yaml, model_config_from_dict  # noqa: E402
 from nbvoice.export_onnx import check_parity, export  # noqa: E402
@@ -57,8 +57,9 @@ def test_realtime_on_cpu(exported):
 
 
 def test_fused_export_matches_grouped_pytorch(exported, tmp_path):
+    """The default export (GRUs fused, SFE folded) matches the training-time model."""
     m, _ = exported
-    f = copy.deepcopy(m).fuse_grus()
+    f = copy.deepcopy(m).optimize_for_inference()
     path = str(tmp_path / "fused.onnx")
     export(f, path)
     assert check_parity(f, path, n_frames=100) < 1e-4
@@ -68,3 +69,5 @@ def test_fused_export_matches_grouped_pytorch(exported, tmp_path):
     with torch.no_grad():
         b = m.enhance(torch.from_numpy(x)[None])[0][0].numpy()
     assert np.abs(a - b).max() < 1e-4
+    n_pad = lambda p: [n.op_type for n in onnx.load(p).graph.node].count("Pad")  # noqa: E731
+    assert n_pad(path) < n_pad(exported[1])  # the SFE pads are gone

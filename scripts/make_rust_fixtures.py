@@ -1,7 +1,8 @@
 """Write test fixtures for the Rust runtime (rust/tests/data).
 
 - tiny_random.onnx : tiny model, fixed random weights and BN statistics (not trained)
-- tiny_random_fused.onnx : the same model with its grouped GRUs fused (default export)
+- tiny_random_fused.onnx : the same model with the inference rewrites applied (default export:
+                          grouped GRUs fused, SFE folded)
 - input.f32        : 1.03 s of synthetic speech + noise at 8 kHz, little-endian float32
 - expected.f32     : output of nbvoice.infer_stream.OnnxStreamer.process(align=False), grouped model;
                      the fused model must give the same output
@@ -33,7 +34,7 @@ for mod in m.modules():
 m.eval()
 export(m, str(out / "tiny_random.onnx"))
 assert check_parity(m, str(out / "tiny_random.onnx")) < 1e-4
-fused = copy.deepcopy(m).fuse_grus()
+fused = copy.deepcopy(m).optimize_for_inference()
 export(fused, str(out / "tiny_random_fused.onnx"))
 assert check_parity(fused, str(out / "tiny_random_fused.onnx")) < 1e-4
 

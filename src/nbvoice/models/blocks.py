@@ -93,13 +93,34 @@ class GTConvBlock(nn.Module):
         self.pw2 = nn.Conv2d(hidden, half, 1)
         self.bn3 = nn.BatchNorm2d(half)
         self.tra = TRA(half)
+        self.sfe_folded = False
+
+    def fold_sfe(self):
+        """Inference only: fold SFE into pw1 (same outputs, fewer graph nodes).
+
+        sfe() stacks bins f-1, f, f+1 (zero-padded) along channels, so input channel
+        i * half + c of the 1x1 pw1 sees bin f + i - 1 of channel c. That is a
+        (1, 3) conv along frequency with padding 1, whose tap i is the old weight
+        of channel i * half + c. In streaming this removes a Pad, three Slices and
+        a Concat per block."""
+        if self.sfe_folded:
+            return self
+        w = self.pw1.weight  # (hidden, 3 * half, 1, 1)
+        hidden, half = w.shape[0], w.shape[1] // 3
+        conv = nn.Conv2d(half, hidden, (1, 3), padding=(0, 1)).to(w.device, w.dtype)
+        with torch.no_grad():
+            conv.weight.copy_(w[:, :, 0, 0].reshape(hidden, 3, half).permute(0, 2, 1).unsqueeze(2))
+            conv.bias.copy_(self.pw1.bias)
+        self.pw1 = conv
+        self.sfe_folded = True
+        return self
 
     def state_shapes(self, b, f):
         return self.dw.state_shapes(b, f) + self.tra.state_shapes(b, f)
 
     def forward(self, x, states):
         x1, x2 = torch.chunk(x, 2, dim=1)
-        h = self.act1(self.bn1(self.pw1(sfe(x1))))
+        h = self.act1(self.bn1(self.pw1(x1 if self.sfe_folded else sfe(x1))))
         h, s_dw = self.dw(h, states[:1])
         h = self.act2(self.bn2(h))
         h = self.bn3(self.pw2(h))
