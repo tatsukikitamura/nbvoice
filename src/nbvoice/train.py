@@ -52,7 +52,7 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
 
-from .config import load_train_config, model_config_from_dict, model_config_to_dict
+from .config import apply_overrides, load_train_config, model_config_from_dict, model_config_to_dict
 from .data.datasets import MixDataset, build_mixer
 from .evaluate import METRICS, evaluate, read_conditions, torch_enhancer
 from .losses import Loss, si_sdr
@@ -335,9 +335,11 @@ def main(argv=None):
     ap.add_argument("--select-metric", default=None, help="overrides train.select_metric")
     ap.add_argument("--device", default=None, help="auto | cpu | cuda | cuda:N (overrides train.device)")
     ap.add_argument("--resume", action="store_true", help="continue from <out>/last.ckpt if it exists")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                    help="override any config value, e.g. --set train.seed=1 --set train.loss.w_sisdr=0.3")
     args = ap.parse_args(argv)
 
-    cfg = load_train_config(args.config)
+    cfg = apply_overrides(load_train_config(args.config), args.set)
     tc = cfg["train"]
     if args.steps:
         tc["steps"] = args.steps

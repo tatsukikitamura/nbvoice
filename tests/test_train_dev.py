@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from nbvoice import train
-from nbvoice.config import load_yaml
+from nbvoice.config import apply_overrides, load_yaml
 from nbvoice.testset import write_testset
 
 DATA = {"sources": {"type": "synthetic", "n_speakers": 6, "seed": 1}, "mix": {"seg_seconds": 0.5}}
@@ -156,3 +156,12 @@ def test_non_finite_gradient_step_is_skipped(tmp_path, monkeypatch):
     s = train.train(_cfg(ema_decay=0.9), tmp_path)
     assert s["skipped"] == 1
     assert all(torch.isfinite(v).all() for v in train.load_model(tmp_path / "last.ckpt").state_dict().values())
+
+
+def test_overrides():
+    cfg = {"train": {"seed": 0, "loss": {"w_sisdr": 1.0}}}
+    apply_overrides(cfg, ["train.seed=3", "train.loss.w_sisdr=0.3", "train.dev={testset: x}"])
+    assert cfg == {"train": {"seed": 3, "loss": {"w_sisdr": 0.3}, "dev": {"testset": "x"}}}
+    for bad in ("train.seed", "train.los.w_sisdr=1"):
+        with pytest.raises(ValueError):
+            apply_overrides(cfg, [bad])
