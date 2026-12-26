@@ -27,8 +27,9 @@ bash scripts/prepare_production.sh
 最後に、固定のテストセット（13 条件 × 200 件 × 4 秒）を `data/testset` に書き出します。
 あわせて、チェックポイント選択用の dev セット（同じ 13 条件 × 40 件、**val 分割**から作るので話者も雑音もテストと重なりません）を `data/devset` に書き出します。
 
-> **未検証の点:** DNS5 雑音の配布元（`dnschallengepublic.blob.core.windows.net`）には、このリポジトリを作った環境から接続できませんでした。
-> URL は Microsoft の公式スクリプトから写したもので、ここでは試していません。
+> **DNS 雑音の取得元:** 既定では DNS4 のホスト（`dns4public.blob.core.windows.net`）の `noise_fullband` を使います。
+> 2026-12-26 に 9 アーカイブすべてへ接続できることを確認し、`audioset_000` と `freesound_000` は実際に取得して学習に使いました。
+> DNS5 側のアーカイブと中身が同一かどうかは確認していません。別のホストを使うときは環境変数 `DNS_NOISE_URL` を指定してください。
 
 ## 2. 学習
 
@@ -45,9 +46,29 @@ python -m nbvoice.train --config configs/train/default.yaml --out runs/base_v1
   - 複数の指標を重みつきで足したいときは `train.dev.score`（例 `{pesq_nb: 1.0, stoi: 5.0}`）を書き、`select_metric: dev_score` にします。
   - テスト分割から作ったセットを dev に指定するとエラーで止まります（テストセットへの漏れを防ぐため）。
   - コマンドラインでは `--dev <dir>` と `--select-metric <name>` で上書きできます。
+- デバイスは既定（`train.device: auto`）で、CUDA が使えれば GPU、なければ CPU です。`--device cpu` などで指定できます。GPU での動作はまだ確認していません。
+- 中断した学習は、同じコマンドに `--resume` をつけると `last.ckpt`（検証のたびに保存）から続きます。データの乱数は引き直すので、中断しなかった場合と完全には一致しません。
+- `--resume` をつけずに同じ `--out` で始めると、`log.jsonl` は上書きされます。
+- 勾配が有限でないステップは更新を飛ばし、回数を `skipped` としてログに出します。
+- 設定は `--set train.lr=0.0005` のように上書きできます（何度でも指定可）。
+- 既定で無効のオプション（短い学習では効果が確認できませんでした。[results.md](results.md) の「損失と EMA の比較」を参照）:
+  - `train.ema_decay`: 重みの指数移動平均。有効にすると、平均した重みで検証・選択・保存をします。
+  - `train.loss.spec_level_dbfs`: スペクトル損失を計算する前に音量をこの値（dBFS）にそろえます。
 - Python から呼ぶときは `nbvoice.train.train(cfg, out, on_eval=...)` を使います。`on_eval(step, record)` は検証のたびに呼ばれ、ここで例外を投げると学習が止まります（Optuna の枝刈りなど）。
 
 > 30 万ステップは出発点として置いた値で、実測に基づくものではありません。収束の様子を見て調整してください。
+
+### 小さな実データで設定を比べる
+
+本番の前に CPU だけで設定を比べるための、小さなデータと設定があります（4 コアで学習 約 95 分）。
+
+```bash
+bash scripts/prepare_ablation.sh     # データ取得、マニフェスト、dev / テストセット
+bash scripts/run_ablation.sh         # 3 設定 × 2 シード
+```
+
+設定ごとに複数のシードで学習し、`scripts/compare_seeds.py` でシード平均どうしを比べます。
+同じ設定のシード違いの差も必ず見てください。信頼区間には、シードによるばらつきが含まれません。
 
 ## 3. 書き出しと評価
 

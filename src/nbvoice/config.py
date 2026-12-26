@@ -32,6 +32,23 @@ def load_train_config(path) -> dict:
     return cfg
 
 
+def apply_overrides(cfg: dict, items: list[str]) -> dict:
+    """Apply "a.b.c=value" overrides in place; the value is parsed as YAML.
+    Every parent must exist, so a typo in a section name fails instead of being ignored."""
+    for item in items:
+        path, sep, value = item.partition("=")
+        if not sep:
+            raise ValueError(f"override {item!r} is not of the form key.path=value")
+        *parents, last = path.split(".")
+        d = cfg
+        for k in parents:
+            if not isinstance(d.get(k), dict):
+                raise ValueError(f"override {item!r}: no section {k!r}")
+            d = d[k]
+        d[last] = yaml.safe_load(value)
+    return cfg
+
+
 def model_config_from_dict(d: dict) -> ModelConfig:
     names = {f.name for f in fields(ModelConfig)}
     unknown = set(d) - names

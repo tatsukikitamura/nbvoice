@@ -1,0 +1,17 @@
+# Real data for CPU-sized comparisons between training settings (~17 GB of downloads):
+# LibriSpeech train-clean-100 / dev-clean / test-clean, part of the DNS noise
+# (freesound_000, audioset_000) for train/val, SLR28 point-source noises (the Freesound part of MUSAN)
+# for test, SLR28 RIRs.
+# Written by scripts/prepare_ablation.sh. Same mix as production.yaml except seg_seconds.
+sources:
+  type: files
+  speech: data/manifests_ablation/speech_primary_{split}.jsonl
+  interferer: data/manifests_ablation/speech_interferer_{split}.jsonl
+  noise: data/manifests_ablation/noise_{split}.jsonl
+  rir: data/manifests_ablation/rir_{split}.jsonl
+mix:
+  fs_src: 16000
+  seg_seconds: 2.0
+  p_interferer: 0.6
+  sir_db: [5, 20]
+  snr_db: [-5, 25]

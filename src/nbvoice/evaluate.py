@@ -71,10 +71,12 @@ def torch_enhancer(model):
     """Whole-file PyTorch enhancement (numerically the same as ONNX streaming, see tests)."""
     import torch
 
+    device = next(model.parameters()).device
+
     def run(x):
         with torch.no_grad():
-            y, _ = model.enhance(torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32))[None])
-        return y[0].numpy()
+            y, _ = model.enhance(torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32))[None].to(device))
+        return y[0].cpu().numpy()
 
     return run
 

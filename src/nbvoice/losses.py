@@ -7,6 +7,11 @@ total = w_spec * multi-resolution power-compressed spectral loss
 The spectral term follows the hybrid loss used by GTCRN (compressed complex
 + compressed magnitude MSE). It is level-sensitive, which matters here because
 "louder talker = main talker"; SI-SDR alone is scale-invariant.
+
+With power compression p = 0.3 the spectral term scales as level^0.6, so an item
+at -35 dBFS weighs about 1/4 of one at -15 dBFS. `spec_level_dbfs` removes that:
+estimate and target are scaled by the same gain, which brings the target to this
+RMS level. A wrong output gain is still penalised; only the item weights change.
 """
 
 from __future__ import annotations
@@ -49,6 +54,14 @@ def spectral_loss(est, ref, resolutions=((64, 16), (160, 40), (256, 64)), p: flo
     return total / len(resolutions)
 
 
+def match_level(est, ref, level_dbfs: float, min_rms: float = 1e-4):
+    """Scale both signals by the gain that brings `ref` to `level_dbfs` (RMS), per item.
+    `min_rms` (-80 dBFS) bounds the gain for (nearly) silent targets."""
+    rms = ref.pow(2).mean(-1, keepdim=True).sqrt().clamp_min(min_rms)
+    g = 10 ** (level_dbfs / 20) / rms
+    return est * g, ref * g
+
+
 def aux_target(batch: dict, bands, n_fft=160, hop=80) -> torch.Tensor:
     """Ratio of competing-talker magnitude to total, in the band domain. (B, T, F0)"""
     def bm(x):
@@ -59,13 +72,15 @@ def aux_target(batch: dict, bands, n_fft=160, hop=80) -> torch.Tensor:
 
 
 class Loss(torch.nn.Module):
-    def __init__(self, w_spec=1.0, w_sisdr=1.0, w_aux=0.1):
+    def __init__(self, w_spec=1.0, w_sisdr=1.0, w_aux=0.1, spec_level_dbfs=None):
         super().__init__()
+        self.spec_level_dbfs = spec_level_dbfs
         self.w_spec, self.w_sisdr, self.w_aux = w_spec, w_sisdr, w_aux
 
     def forward(self, est, batch, aux=None, bands=None):
         ref = batch["clean"]
-        parts = {"spec": spectral_loss(est, ref), "sisdr": -si_sdr(est, ref).mean() / 10}
+        e, r = (est, ref) if self.spec_level_dbfs is None else match_level(est, ref, self.spec_level_dbfs)
+        parts = {"spec": spectral_loss(e, r), "sisdr": -si_sdr(est, ref).mean() / 10}
         total = self.w_spec * parts["spec"] + self.w_sisdr * parts["sisdr"]
         if aux is not None and self.w_aux > 0:
             tgt = aux_target(batch, bands)

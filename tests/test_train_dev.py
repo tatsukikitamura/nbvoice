@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from nbvoice import train
-from nbvoice.config import load_yaml
+from nbvoice.config import apply_overrides, load_yaml
 from nbvoice.testset import write_testset
 
 DATA = {"sources": {"type": "synthetic", "n_speakers": 6, "seed": 1}, "mix": {"seg_seconds": 0.5}}
@@ -81,3 +81,87 @@ def test_on_eval_can_stop_training(tmp_path):
         train.train(_cfg(), tmp_path, on_eval=stop_after_first)
     logs = [json.loads(line) for line in open(tmp_path / "log.jsonl")]
     assert max(r["step"] for r in logs if "val_loss" in r) == 2
+
+
+# ---- long runs: EMA, resume, non-finite gradients ---------------------------
+
+
+def test_ema_averages_and_is_what_gets_saved(tmp_path):
+    train.train(_cfg(ema_decay=0.9), tmp_path)
+    ck = torch.load(tmp_path / "last.ckpt", weights_only=False)
+    k = "dprnn.0.inter_fc.weight"
+    assert not torch.equal(ck["state_dict"][k], ck["train_state"]["model"][k])
+    assert ck["train_state"]["ema_n"] == 6
+    m = train.load_model(tmp_path / "last.ckpt")
+    assert torch.equal(m.state_dict()[k], ck["state_dict"][k])
+
+
+def test_ema_update_rule():
+    m = torch.nn.BatchNorm1d(1)
+    ema = train.EMA(m, 0.5)
+    with torch.no_grad():
+        m.weight.fill_(11.0)
+        m.num_batches_tracked.fill_(7)
+    ema.update(m)  # first decay is (1 + 0) / (10 + 0) = 0.1: 0.1 * 1 + 0.9 * 11
+    assert ema.model.weight.item() == pytest.approx(10.0)
+    assert ema.model.num_batches_tracked.item() == 7
+
+
+class _Interrupt(Exception):
+    pass
+
+
+@pytest.mark.parametrize("ema", [0, 0.9])
+def test_resume_continues_an_interrupted_run(tmp_path, ema):
+    def stop(step, rec):
+        if step == 4:
+            raise _Interrupt
+
+    cfg = _cfg(ema_decay=ema)
+    with pytest.raises(_Interrupt):
+        train.train(cfg, tmp_path, on_eval=stop)
+    before = torch.load(tmp_path / "last.ckpt", weights_only=False)
+    seen = []
+    s = train.train(cfg, tmp_path, on_eval=lambda step, rec: seen.append(step), resume=True)
+    assert before["step"] == 4 and seen == [6] and s["last"]["step"] == 6
+    logged = [json.loads(line) for line in open(tmp_path / "log.jsonl")]
+    assert [r["step"] for r in logged if "lr" in r] == list(range(6))
+    # a better earlier checkpoint survives the resume
+    vals = {r["step"]: r["val_loss"] for r in logged if "val_loss" in r}
+    assert s["best_step"] == min(vals, key=vals.get)
+    after = torch.load(tmp_path / "last.ckpt", weights_only=False)["train_state"]["opt"]["state"][0]["step"]
+    assert int(after) == 6  # optimiser state was restored, not restarted
+    # resuming a finished run changes nothing
+    assert train.train(cfg, tmp_path, resume=True)["best_step"] == s["best_step"]
+
+
+def test_resume_refuses_changed_selection(tmp_path):
+    train.train(_cfg(), tmp_path)
+    with pytest.raises(ValueError, match="select_metric"):
+        train.train(_cfg(select_metric="val_sisdr_out"), tmp_path, resume=True)
+
+
+def test_non_finite_gradient_step_is_skipped(tmp_path, monkeypatch):
+    real, calls = train.Loss.forward, []
+
+    def flaky(self, est, batch, aux=None, bands=None):
+        loss, parts = real(self, est, batch, aux, bands)
+        if aux is not None:
+            calls.append(1)
+            if len(calls) == 3:
+                loss = loss * float("nan")
+        return loss, parts
+
+    monkeypatch.setattr(train.Loss, "forward", flaky)
+    s = train.train(_cfg(ema_decay=0.9), tmp_path)
+    assert s["skipped"] == 1
+    assert all(torch.isfinite(v).all() for v in train.load_model(tmp_path / "last.ckpt").state_dict().values())
+
+
+def test_overrides():
+    cfg = {"train": {"seed": 0, "loss": {"w_sisdr": 1.0}}}
+    apply_overrides(cfg, ["train.seed=3", "train.loss.w_sisdr=0.3", "train.dev={testset: x}"])
+    assert cfg == {"train": {"seed": 3, "loss": {"w_sisdr": 0.3}, "dev": {"testset": "x"}}}
+    for bad in ("train.seed", "train.los.w_sisdr=1"):
+        with pytest.raises(ValueError):
+            apply_overrides(cfg, [bad])
