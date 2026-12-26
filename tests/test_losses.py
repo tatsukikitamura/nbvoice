@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from nbvoice.losses import _abs2, spectral_loss
+from nbvoice.losses import Loss, _abs2, spectral_loss
 
 
 def _reference_spectral_loss(est, ref, resolutions=((64, 16), (160, 40), (256, 64)), p=0.3):
@@ -39,3 +39,22 @@ def test_gradient_is_finite_where_estimate_equals_target():
     est = ref.clone().requires_grad_(True)
     spectral_loss(est, ref).backward()
     assert torch.isfinite(est.grad).all()
+
+
+def test_spec_level_norm_makes_items_count_equally_but_keeps_gain_errors():
+    torch.manual_seed(0)
+    ref = 0.05 * torch.randn(1, 4000)
+    est = ref + 0.01 * torch.randn(1, 4000)
+    quiet = 0.1  # -20 dB
+
+    def spec(e, r, **kw):
+        return Loss(w_sisdr=0.0, w_aux=0.0, **kw)(e, {"clean": r})[1]["spec"]
+
+    assert spec(est * quiet, ref * quiet) == pytest.approx(spec(est, ref) * quiet**0.6, rel=1e-3)
+    norm = {"spec_level_dbfs": -25.0}
+    assert spec(est * quiet, ref * quiet, **norm) == pytest.approx(spec(est, ref, **norm), rel=1e-3)
+    assert spec(ref * 0.5, ref, **norm) > 10 * spec(ref, ref, **norm) + 1e-3
+    silent = torch.zeros(1, 4000)
+    e = est.clone().requires_grad_()
+    Loss(spec_level_dbfs=-25.0)(e, {"clean": silent})[0].backward()
+    assert torch.isfinite(e.grad).all()
