@@ -29,9 +29,9 @@
 | LibriTTS (SLR60) | CC BY 4.0 | openslr.org/60 | 競合話者 |
 | MUSAN (SLR17) | CC BY 4.0（ページの表記） | openslr.org/17 | 評価用の雑音候補 |
 | RIR (SLR28; SLR26 はその simulated_rirs と同一ファイル) | Apache-2.0 | openslr.org/26, /28、ファイルを比較 | 残響（SLR28 のみ取得） |
-| DNS5 雑音 noise_fullband: AudioSet / Freesound | CC BY 4.0 / CC0 | DNS-Challenge の README と download-dns-challenge-5-noise-ir.sh（アーカイブは audioset_000〜006 と freesound_000〜001 のみ） | 学習・検証用の雑音 |
+| DNS5 雑音 noise_fullband: AudioSet / Freesound（取得元は DNS4 のホスト。DNS5 側との同一性は未確認） | CC BY 4.0 / CC0 | DNS-Challenge の README と download-dns-challenge-5-noise-ir.sh（アーカイブは audioset_000〜006 と freesound_000〜001 のみ） | 学習・検証用の雑音 |
 | DEMAND（DNS の README に記載） | **CC BY-SA 3.0** | DNS-Challenge の README | DNS5 の noise_fullband アーカイブには含まれない。使わない |
-| SLR28 RIRS_NOISES（点音源雑音を含む） | Apache-2.0 | openslr.org/28 | RIR。点音源雑音は開発環境での動作確認にだけ使う |
+| SLR28 RIRS_NOISES（点音源雑音を含む） | Apache-2.0 | openslr.org/28 | RIR。点音源雑音は開発環境での動作確認と、小さな比較実験のテスト用雑音にだけ使う |
 | DNS 音声: LibriVox / VCTK / VoxCeleb2 / CREMA-D / PTDB-TUG | PD / ODC-By / CC BY 4.0 / ODC DbCL / ODbL | DNS-Challenge の README | 主話者の追加候補 |
 | DNS 多言語音声（仏独伊露西） | **README に記載なし** | DNS-Challenge の README | 確認できるまで使わない |
 | ESC-50 | CC BY-NC 3.0 | Hush の DATASETS.md に記載 | **使わない**（非商用ライセンス） |
